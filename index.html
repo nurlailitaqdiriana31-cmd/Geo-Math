@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Geometri Balap Katak - Game Edukasi Matematika</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap');
+
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: #f0f9ff;
+            overflow: hidden; /* Mencegah scroll pada body */
+            touch-action: none; /* Mencegah zoom/pan default browser */
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Card Flip Effect */
+        .card {
+            perspective: 1000px;
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        
+        .card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            transition: transform 0.4s;
+            transform-style: preserve-3d;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+            border-radius: 0.5rem;
+        }
+
+        .card.flipped .card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .card.matched .card-inner {
+            transform: rotateY(180deg);
+            box-shadow: 0 0 0 2px #4ade80; /* Border hijau tegas */
+            opacity: 1; 
+        }
+
+        .card-front, .card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 0.5rem;
+            border: 2px solid #e2e8f0;
+            padding: 2px;
+        }
+
+        .card-front {
+            color: white;
+            font-size: clamp(1rem, 4vw, 2rem);
+            font-weight: 700;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.2);
+        }
+
+        .card-back {
+            background-color: white;
+            transform: rotateY(180deg);
+        }
+        
+        /* Frog Animation */
+        .frog-container {
+            transition: left 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        
+        .jump-forward { animation: jumpAnim 0.5s ease-in-out; }
+        .jump-backward { animation: shakeAnim 0.4s ease-in-out; }
+
+        @keyframes jumpAnim {
+            0% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-20px) scale(1.1); }
+            100% { transform: translateY(0) scale(1); }
+        }
+
+        @keyframes shakeAnim {
+            0% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            50% { transform: translateX(5px); }
+            75% { transform: translateX(-5px); }
+            100% { transform: translateX(0); }
+        }
+
+        .player-header-1 { background: #fee2e2; border-bottom: 2px solid #ef4444; }
+        .player-header-2 { background: #dbeafe; border-bottom: 2px solid #3b82f6; }
+
+        /* Scoreboard Table Scroll */
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Fade In Animation */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.9); }
+            to { opacity: 1; transform: scale(1); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.3s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col">
+
+    <!-- SETUP SCREEN -->
+    <div id="setup-screen" class="fixed inset-0 z-50 bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-6 md:p-8 max-w-2xl w-full text-center overflow-y-auto max-h-screen">
+            <h1 class="text-2xl md:text-4xl font-bold text-gray-800 mb-2">🏁 Geometri Balap Katak 🐸</h1>
+            <p class="text-sm md:text-base text-gray-500 mb-4">Cocokkan gambar bentuk dengan namanya!</p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+                <div class="bg-red-50 p-3 rounded-xl border border-red-200">
+                    <h3 class="font-bold text-sm md:text-base text-red-600 mb-1">Pemain 1 (Kiri)</h3>
+                    <input type="text" id="p1-name" placeholder="Nama Pemain 1" class="w-full p-2 text-sm border rounded focus:ring-2 focus:ring-red-400 outline-none">
+                </div>
+                <div class="bg-blue-50 p-3 rounded-xl border border-blue-200">
+                    <h3 class="font-bold text-sm md:text-base text-blue-600 mb-1">Pemain 2 (Kanan)</h3>
+                    <input type="text" id="p2-name" placeholder="Nama Pemain 2" class="w-full p-2 text-sm border rounded focus:ring-2 focus:ring-blue-400 outline-none">
+                </div>
+            </div>
+
+            <div class="mb-4">
+                <input type="text" id="school-name" placeholder="Asal Sekolah" class="w-full p-2 text-sm border rounded-lg focus:ring-2 focus:ring-purple-400 outline-none text-center font-semibold">
+            </div>
+
+            <div class="mb-6">
+                <p class="mb-2 font-semibold text-sm md:text-base text-gray-700">Pilih Tingkat Kesulitan:</p>
+                <div class="flex flex-wrap justify-center gap-2">
+                    <button onclick="selectLevel(1)" id="btn-lvl-1" class="level-btn bg-gray-200 hover:bg-green-400 px-3 py-2 rounded-lg font-bold text-xs md:text-sm transition">Level 1 (1 Menit)</button>
+                    <button onclick="selectLevel(2)" id="btn-lvl-2" class="level-btn bg-gray-200 hover:bg-yellow-400 px-3 py-2 rounded-lg font-bold text-xs md:text-sm transition">Level 2 (3 Menit)</button>
+                    <button onclick="selectLevel(3)" id="btn-lvl-3" class="level-btn bg-gray-200 hover:bg-orange-400 px-3 py-2 rounded-lg font-bold text-xs md:text-sm transition">Level 3 (5 Menit)</button>
+                    <button onclick="selectLevel(4)" id="btn-lvl-4" class="level-btn bg-gray-200 hover:bg-red-400 px-3 py-2 rounded-lg font-bold text-xs md:text-sm transition">Level 4 (6 Menit)</button>
+                </div>
+            </div>
+
+            <div class="flex flex-col gap-3">
+                <button id="start-btn" disabled onclick="showInstructions()" class="w-full bg-gray-400 text-white font-bold py-3 rounded-xl text-base md:text-lg transition transform hover:scale-105 shadow-lg">
+                    MULAI BALAPAN!
+                </button>
+                <button onclick="showScoreboard()" class="w-full bg-yellow-400 hover:bg-yellow-500 text-white font-bold py-2 rounded-xl text-sm md:text-base transition shadow-md border-b-4 border-yellow-600">
+                    🏆 LIHAT PAPAN SKOR
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- INSTRUCTION MODAL -->
+    <div id="instruction-modal" class="hidden fixed inset-0 z-[60] bg-black bg-opacity-90 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl p-6 md:p-8 max-w-lg w-full text-center animate-fade-in relative">
+            <button onclick="backToMenuFromInstructions()" class="absolute top-4 left-4 text-gray-400 hover:text-gray-600">
+                <span class="text-xl">⬅</span>
+            </button>
+            <div class="text-6xl mb-4">📜</div>
+            <h2 class="text-3xl font-bold text-gray-800 mb-4">Cara Bermain</h2>
+            <div class="bg-blue-50 p-6 rounded-xl border border-blue-200 mb-8">
+                <p class="text-lg text-gray-700 font-medium leading-relaxed">
+                    “Cocokkan bentuk bangun datar dengan nama yang sesuai.<br>
+                    Pemain yang menemukan paling banyak pasangan menang.”
+                </p>
+            </div>
+            <button onclick="startActualGame()" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-4 rounded-xl text-xl transition transform hover:scale-105 shadow-lg ring-4 ring-green-200">
+                LANJUT 🚀
+            </button>
+        </div>
+    </div>
+
+    <!-- SCOREBOARD MODAL -->
+    <div id="scoreboard-modal" class="hidden fixed inset-0 z-[60] bg-black bg-opacity-80 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[80vh]">
+            <div class="bg-yellow-400 p-4 text-center border-b-4 border-yellow-500">
+                <h2 class="text-2xl font-bold text-white drop-shadow-md">🏆 Papan Skor Juara</h2>
+            </div>
+            
+            <div class="p-2 bg-gray-50 border-b">
+                <select id="scoreboard-filter" onchange="renderScoreboard()" class="w-full p-2 rounded border border-gray-300 text-sm">
+                    <option value="all">Semua Level</option>
+                    <option value="1">Level 1</option>
+                    <option value="2">Level 2</option>
+                    <option value="3">Level 3</option>
+                    <option value="4">Level 4</option>
+                </select>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 scrollbar-hide">
+                <table class="w-full text-sm text-left">
+                    <thead class="text-xs text-gray-500 uppercase bg-gray-100 sticky top-0">
+                        <tr>
+                            <th class="px-3 py-2 rounded-l-lg">#</th>
+                            <th class="px-3 py-2">Nama</th>
+                            <th class="px-3 py-2">Lvl</th>
+                            <th class="px-3 py-2 rounded-r-lg text-right">Waktu</th>
+                        </tr>
+                    </thead>
+                    <tbody id="scoreboard-body">
+                        <!-- Data will be injected here -->
+                    </tbody>
+                </table>
+                <p id="no-scores-msg" class="text-center text-gray-400 mt-4 hidden">Belum ada data juara.</p>
+            </div>
+
+            <div class="p-4 bg-gray-50 border-t flex justify-between items-center">
+                <button onclick="clearScoreboard()" class="text-xs text-red-500 hover:text-red-700 underline">Hapus Data</button>
+                <button onclick="closeScoreboard()" class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-6 rounded-lg transition">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="game-screen" class="hidden flex-col h-full w-full">
+        
+        <!-- Header & Race Track -->
+        <div class="bg-white shadow-md z-10 flex-none border-b border-gray-200">
+            <div class="flex justify-between items-center px-2 py-1 md:px-4 md:py-2">
+                <div class="flex items-center gap-2">
+                    <button onclick="backToMenu()" class="bg-gray-500 text-white px-2 py-1 rounded text-[10px] md:text-xs hover:bg-gray-600 uppercase font-bold tracking-wider shadow-sm flex items-center">
+                        <span class="mr-1">⬅</span> Kembali
+                    </button>
+                    <div class="font-bold text-gray-700 text-xs md:text-sm bg-gray-100 px-2 py-0.5 rounded border">Lvl <span id="display-level">-</span></div>
+                </div>
+
+                <div class="text-lg md:text-xl font-bold text-purple-600 bg-purple-100 px-3 py-0.5 rounded-full border border-purple-300 min-w-[100px] text-center">
+                    ⏱️ <span id="timer">00:00</span>
+                </div>
+                
+                <button onclick="location.reload()" class="bg-red-500 text-white px-2 py-1 rounded text-[10px] md:text-xs hover:bg-red-600 uppercase font-bold tracking-wider shadow-sm">
+                    Reset
+                </button>
+            </div>
+
+            <!-- Race Track Visual -->
+            <div class="relative w-full h-16 md:h-20 bg-slate-800 border-y-4 border-slate-600">
+                <div class="absolute right-8 top-0 bottom-0 w-4 bg-yellow-400 z-0 flex flex-col justify-center items-center">
+                    <div class="w-full h-full border-l-2 border-dashed border-black opacity-50"></div>
+                </div>
+
+                <div class="h-1/2 border-b border-dashed border-slate-500 relative flex items-center">
+                    <span id="label-p1" class="absolute left-1 text-[9px] text-white bg-red-600 px-1 rounded z-10">P1</span>
+                    <div id="frog-p1" class="frog-container absolute left-2 text-xl md:text-3xl z-20" style="left: 2%;">🐸</div>
+                </div>
+                <div class="h-1/2 relative flex items-center">
+                    <span id="label-p2" class="absolute left-1 text-[9px] text-white bg-blue-600 px-1 rounded z-10">P2</span>
+                    <div id="frog-p2" class="frog-container absolute left-2 text-xl md:text-3xl z-20" style="left: 2%;">🐸</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Game Area -->
+        <div class="flex flex-1 min-h-0 relative">
+            <div class="absolute left-1/2 top-0 bottom-0 w-1 bg-gray-300 z-10 transform -translate-x-1/2"></div>
+
+            <div class="w-1/2 bg-red-50 flex flex-col border-r border-gray-200">
+                <div class="player-header-1 py-1 text-center flex-none">
+                    <h2 id="board-name-p1" class="font-bold text-red-800 text-xs md:text-sm truncate px-2">Pemain 1</h2>
+                    <p class="text-[9px] md:text-[10px] text-red-600" id="status-p1">Mencari...</p>
+                </div>
+                <div id="grid-p1" class="flex-1 p-1 md:p-2 grid gap-1 md:gap-2 w-full h-full overflow-hidden"></div>
+            </div>
+
+            <div class="w-1/2 bg-blue-50 flex flex-col">
+                <div class="player-header-2 py-1 text-center flex-none">
+                    <h2 id="board-name-p2" class="font-bold text-blue-800 text-xs md:text-sm truncate px-2">Pemain 2</h2>
+                    <p class="text-[9px] md:text-[10px] text-blue-600" id="status-p2">Mencari...</p>
+                </div>
+                <div id="grid-p2" class="flex-1 p-1 md:p-2 grid gap-1 md:gap-2 w-full h-full overflow-hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- RESULT MODAL -->
+    <div id="result-modal" class="hidden fixed inset-0 z-50 bg-black bg-opacity-80 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl shadow-2xl p-6 md:p-8 max-w-lg w-full text-center transform transition-all scale-100 animate-bounce-in">
+            <div id="result-icon" class="text-6xl md:text-8xl mb-4">🏆</div>
+            <h2 id="result-title" class="text-3xl md:text-4xl font-bold text-gray-800 mb-2">SELAMAT!</h2>
+            <h3 id="result-winner" class="text-xl md:text-2xl font-bold text-purple-600 mb-4">Nama Pemenang</h3>
+            
+            <div class="bg-yellow-100 p-4 rounded-xl border border-yellow-300 mb-6">
+                <p id="result-affirmation" class="text-base md:text-lg font-serif italic text-gray-700">"Kata-kata mutiara"</p>
+            </div>
+
+            <p class="text-xs md:text-sm text-gray-500 mb-6" id="loser-msg">Tetap semangat!</p>
+
+            <div class="flex flex-col gap-2">
+                <button onclick="location.reload()" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-3 px-8 rounded-full shadow-lg transition">
+                    Main Lagi
+                </button>
+                <button onclick="showScoreboardFromGame()" class="text-sm text-gray-300 hover:text-white underline mt-2">
+                    Lihat Papan Skor
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const GOOGLE_SCRIPT_URL = 'YOUR_APPS_SCRIPT_URL_HERE'; 
+
+        // --- GAME CONSTANTS ---
+        const LEVEL_DURATIONS = {
+            1: 60,  // 1 Menit
+            2: 180, // 3 Menit
+            3: 300, // 5 Menit
+            4: 360  // 6 Menit
+        };
+
+        // --- AUDIO SYSTEM (Web Audio API) ---
+        // Menggunakan Web Audio API agar tidak perlu file eksternal (lebih cepat dan ringan)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            // Resume context jika ter-suspend (biasanya perlu interaksi user pertama kali)
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+
+            if (type === 'flip') {
+                // Suara "Tik" pendek
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(300, now + 0.1);
+                gainNode.gain.setValueAtTime(0.3, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+
+            } else if (type === 'match') {
+                // Suara "Ting" dua nada (Major third)
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(800, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.1);
+                gainNode.gain.setValueAtTime(0.3, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+                
+                // Nada harmonis
+                const osc2 = audioCtx.createOscillator();
+                const gain2 = audioCtx.createGain();
+                osc2.connect(gain2);
+                gain2.connect(audioCtx.destination);
+                osc2.type = 'triangle';
+                osc2.frequency.setValueAtTime(1000, now); // E5 approx
+                gain2.gain.setValueAtTime(0.1, now);
+                gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc2.start(now);
+                osc2.stop(now + 0.3);
+
+            } else if (type === 'wrong') {
+                // Suara "Bzzzt" rendah
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.linearRampToValueAtTime(100, now + 0.3);
+                gainNode.gain.setValueAtTime(0.2, now);
+                gainNode.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+
+            } else if (type === 'win') {
+                // Fanfare Kemenangan (Arpeggio C Major)
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C E G C
+                notes.forEach((freq, i) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.type = 'square';
+                    o.frequency.value = freq;
+                    
+                    const time = now + (i * 0.15);
+                    g.gain.setValueAtTime(0.1, time);
+                    g.gain.exponentialRampToValueAtTime(0.01, time + 0.3);
+                    
+                    o.start(time);
+                    o.stop(time + 0.3);
+                });
+
+            } else if (type === 'timeout') {
+                // Suara menurun
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 1);
+                gainNode.gain.setValueAtTime(0.3, now);
+                gainNode.gain.linearRampToValueAtTime(0.01, now + 1);
+                osc.start(now);
+                osc.stop(now + 1);
+            }
+        }
+
+        // --- DATA BENTUK GEOMETRI ---
+        const shapesData = [
+            { name: "Lingkaran", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-red-500"><circle cx="50" cy="50" r="45"/></svg>' },
+            { name: "Persegi", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-blue-500"><rect x="5" y="5" width="90" height="90"/></svg>' },
+            { name: "Segitiga", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-green-500"><polygon points="50,5 95,95 5,95"/></svg>' },
+            { name: "Persegi Panjang", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-yellow-500"><rect x="5" y="25" width="90" height="50"/></svg>' },
+            { name: "Layang-layang", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-purple-500"><polygon points="50,5 90,40 50,95 10,40"/></svg>' },
+            { name: "Belah Ketupat", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-orange-500"><polygon points="50,5 95,50 50,95 5,50"/></svg>' },
+            { name: "Trapesium", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-teal-500"><polygon points="20,10 80,10 95,90 5,90"/></svg>' },
+            { name: "Jajar Genjang", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-pink-500"><polygon points="25,10 95,10 75,90 5,90"/></svg>' },
+            { name: "Segi Lima", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-indigo-500"><polygon points="50,5 95,38 78,95 22,95 5,38"/></svg>' },
+            { name: "Segi Enam", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-gray-500"><polygon points="50,2 93,25 93,75 50,98 7,75 7,25"/></svg>' },
+            { name: "Bintang", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-yellow-400"><polygon points="50,2 63,35 98,35 70,55 82,90 50,70 18,90 30,55 2,35 37,35"/></svg>' },
+            { name: "Oval", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-rose-500"><ellipse cx="50" cy="50" rx="45" ry="30"/></svg>' },
+            { name: "Segi Delapan", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-cyan-600"><polygon points="30,2 70,2 98,30 98,70 70,98 30,98 2,70 2,30"/></svg>' },
+            { name: "Bulan Sabit", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-amber-400"><path d="M45 5 A45 45 0 1 1 45 95 A35 35 0 1 0 45 5 Z"/></svg>' },
+            { name: "Panah", content: '<svg viewBox="0 0 100 100" class="w-full h-full fill-red-600"><polygon points="10,40 55,40 55,15 95,50 55,85 55,60 10,60"/></svg>' }
+        ];
+
+        const affirmationsWin = ["Luar biasa!", "Hebat!", "Mantap!", "Juara!", "Keren!"];
+        const affirmationsLose = ["Jangan menyerah!", "Coba lagi!", "Tetap semangat!", "Kamu pasti bisa!"];
+
+        // --- GAME STATE ---
+        let state = {
+            p1: { name: '', matches: 0, locked: false, selectedCards: [] },
+            p2: { name: '', matches: 0, locked: false, selectedCards: [] },
+            school: '',
+            level: 0,
+            totalPairs: 0,
+            timerInterval: null,
+            gameActive: false,
+            timeLeft: 0,
+            initialDuration: 0
+        };
+
+        // --- SETUP ---
+        const inputs = ['p1-name', 'p2-name', 'school-name'];
+        inputs.forEach(id => document.getElementById(id).addEventListener('input', checkInputs));
+
+        function checkInputs() {
+            const p1 = document.getElementById('p1-name').value.trim();
+            const p2 = document.getElementById('p2-name').value.trim();
+            const school = document.getElementById('school-name').value.trim();
+            const btn = document.getElementById('start-btn');
+            
+            if (p1 && p2 && school && state.level > 0) {
+                btn.disabled = false;
+                btn.classList.remove('bg-gray-400');
+                btn.classList.add('bg-green-500', 'hover:bg-green-600');
+            } else {
+                btn.disabled = true;
+                btn.classList.add('bg-gray-400');
+                btn.classList.remove('bg-green-500');
+            }
+        }
+
+        function selectLevel(lvl) {
+            state.level = lvl;
+            document.querySelectorAll('.level-btn').forEach(btn => btn.classList.remove('ring-4', 'ring-blue-500'));
+            document.getElementById(`btn-lvl-${lvl}`).classList.add('ring-4', 'ring-blue-500');
+            checkInputs();
+        }
+
+        function showInstructions() {
+            state.p1.name = document.getElementById('p1-name').value.trim();
+            state.p2.name = document.getElementById('p2-name').value.trim();
+            state.school = document.getElementById('school-name').value.trim();
+
+            if (!state.p1.name || !state.p2.name || !state.school || state.level === 0) return;
+
+            document.getElementById('setup-screen').classList.add('hidden');
+            document.getElementById('instruction-modal').classList.remove('hidden');
+        }
+        
+        function backToMenuFromInstructions() {
+             document.getElementById('instruction-modal').classList.add('hidden');
+             document.getElementById('setup-screen').classList.remove('hidden');
+        }
+
+        function startActualGame() {
+            // Ensure Audio Context is active on first interaction
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            document.getElementById('instruction-modal').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            document.getElementById('game-screen').classList.add('flex');
+            
+            document.getElementById('board-name-p1').innerText = state.p1.name;
+            document.getElementById('board-name-p2').innerText = state.p2.name;
+            document.getElementById('display-level').innerText = state.level;
+
+            // Initialize Timer based on Level
+            state.initialDuration = LEVEL_DURATIONS[state.level];
+            state.timeLeft = state.initialDuration;
+
+            initBoard();
+            startTimer();
+            state.gameActive = true;
+        }
+
+        // --- SCOREBOARD FUNCTIONS ---
+        function showScoreboard() {
+            document.getElementById('scoreboard-modal').classList.remove('hidden');
+            renderScoreboard();
+        }
+
+        function showScoreboardFromGame() {
+            document.getElementById('result-modal').classList.add('hidden');
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('flex');
+            document.getElementById('setup-screen').classList.remove('hidden');
+            showScoreboard();
+        }
+
+        function closeScoreboard() {
+            document.getElementById('scoreboard-modal').classList.add('hidden');
+        }
+
+        function saveScoreLocal(name, level, timeStr, school) {
+            let scores = JSON.parse(localStorage.getItem('frogRaceScores') || '[]');
+            scores.push({
+                name: name,
+                level: level,
+                time: timeStr,
+                school: school,
+                timestamp: Date.now()
+            });
+            localStorage.setItem('frogRaceScores', JSON.stringify(scores));
+        }
+
+        function clearScoreboard() {
+            if(confirm('Hapus semua data skor?')) {
+                localStorage.removeItem('frogRaceScores');
+                renderScoreboard();
+            }
+        }
+
+        function renderScoreboard() {
+            let scores = JSON.parse(localStorage.getItem('frogRaceScores') || '[]');
+            const filterLevel = document.getElementById('scoreboard-filter').value;
+            const tbody = document.getElementById('scoreboard-body');
+            const noDataMsg = document.getElementById('no-scores-msg');
+
+            tbody.innerHTML = '';
+
+            if (filterLevel !== 'all') {
+                scores = scores.filter(s => s.level == filterLevel);
+            }
+
+            scores.sort((a, b) => {
+                if (a.time !== b.time) return a.time.localeCompare(b.time);
+                return 0;
+            });
+
+            if (scores.length === 0) {
+                noDataMsg.classList.remove('hidden');
+            } else {
+                noDataMsg.classList.add('hidden');
+                scores.forEach((s, index) => {
+                    const row = `
+                        <tr class="border-b hover:bg-yellow-50">
+                            <td class="px-3 py-2 font-bold text-yellow-600">${index + 1}</td>
+                            <td class="px-3 py-2">
+                                <div class="font-bold text-gray-800">${s.name}</div>
+                                <div class="text-[10px] text-gray-500">${s.school}</div>
+                            </td>
+                            <td class="px-3 py-2 font-mono text-xs">Lvl ${s.level}</td>
+                            <td class="px-3 py-2 text-right font-bold text-purple-600">${s.time}</td>
+                        </tr>
+                    `;
+                    tbody.innerHTML += row;
+                });
+            }
+        }
+
+        function backToMenu() {
+            state.gameActive = false;
+            clearInterval(state.timerInterval);
+            
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('flex');
+            document.getElementById('setup-screen').classList.remove('hidden');
+            
+            document.getElementById('grid-p1').innerHTML = '';
+            document.getElementById('grid-p2').innerHTML = '';
+            document.getElementById('frog-p1').style.left = '2%';
+            document.getElementById('frog-p2').style.left = '2%';
+            document.getElementById('timer').innerText = '00:00';
+            
+            state.p1.matches = 0;
+            state.p2.matches = 0;
+            state.p1.selectedCards = [];
+            state.p2.selectedCards = [];
+        }
+
+        function initBoard() {
+            let pairsCount, rows, cols;
+            if (state.level === 1) { pairsCount = 6; cols = 3; rows = 4; }
+            else if (state.level === 2) { pairsCount = 8; cols = 4; rows = 4; }
+            else if (state.level === 3) { pairsCount = 10; cols = 4; rows = 5; }
+            else { pairsCount = 15; cols = 5; rows = 6; }
+
+            state.totalPairs = pairsCount;
+            generateDeckForPlayer('p1', pairsCount, rows, cols);
+            generateDeckForPlayer('p2', pairsCount, rows, cols);
+        }
+
+        function generateDeckForPlayer(playerKey, count, rows, cols) {
+            const container = document.getElementById(`grid-${playerKey}`);
+            container.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+            container.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+            container.innerHTML = '';
+
+            let deck = [];
+            const selectedShapes = shapesData.slice(0, count);
+            selectedShapes.forEach(item => {
+                deck.push({ id: item.name, content: item.content, type: 'img' });
+                const fontSize = state.level === 4 ? 'text-[8px] md:text-[10px]' : 'text-[10px] md:text-xs';
+                deck.push({ id: item.name, content: `<span class="${fontSize} font-bold text-gray-700 break-all leading-tight px-1">${item.name}</span>`, type: 'text' });
+            });
+
+            deck.sort(() => Math.random() - 0.5);
+
+            const vibrantColors = ['bg-red-500', 'bg-orange-500', 'bg-yellow-500', 'bg-green-500', 'bg-teal-500', 'bg-blue-500', 'bg-indigo-500', 'bg-purple-500', 'bg-pink-500'];
+
+            deck.forEach((card, index) => {
+                const cardEl = document.createElement('div');
+                const randomColor = vibrantColors[Math.floor(Math.random() * vibrantColors.length)];
+                cardEl.className = `card`; 
+                cardEl.dataset.name = card.id;
+                cardEl.dataset.player = playerKey;
+                
+                const innerContent = card.type === 'img' ? `<div class="p-0.5 w-full h-full flex items-center justify-center overflow-hidden">${card.content}</div>` : card.content;
+                const qMarkSize = state.level === 4 ? 'text-lg md:text-xl' : 'text-2xl md:text-3xl';
+
+                cardEl.innerHTML = `
+                    <div class="card-inner">
+                        <div class="card-front ${randomColor} rounded-lg shadow-sm border-2 border-white/30 text-white font-bold ${qMarkSize}">?</div>
+                        <div class="card-back overflow-hidden">${innerContent}</div>
+                    </div>
+                `;
+                cardEl.addEventListener('click', () => handleCardClick(playerKey, cardEl));
+                container.appendChild(cardEl);
+            });
+        }
+
+        function handleCardClick(playerKey, cardEl) {
+            if (!state.gameActive) return;
+            const playerState = state[playerKey];
+            if (playerState.locked || cardEl.classList.contains('flipped') || cardEl.classList.contains('matched')) return;
+            
+            // Audio: FLIP
+            playSound('flip');
+
+            cardEl.classList.add('flipped');
+            playerState.selectedCards.push(cardEl);
+
+            if (playerState.selectedCards.length === 2) {
+                checkMatch(playerKey);
+            }
+        }
+
+        function checkMatch(playerKey) {
+            const playerState = state[playerKey];
+            playerState.locked = true;
+            const [card1, card2] = playerState.selectedCards;
+            const isMatch = card1.dataset.name === card2.dataset.name;
+            const statusEl = document.getElementById(`status-${playerKey}`);
+
+            if (isMatch) {
+                statusEl.innerText = "Benar! Maju!";
+                statusEl.classList.add("text-green-600");
+                
+                // Audio: MATCH
+                playSound('match');
+
+                setTimeout(() => {
+                    card1.classList.add('matched'); card2.classList.add('matched');
+                    card1.classList.add('flipped'); card2.classList.add('flipped');
+                    playerState.selectedCards = [];
+                    playerState.matches++;
+                    playerState.locked = false;
+                    moveFrog(playerKey, 1);
+                    if (playerState.matches === state.totalPairs) endGame(playerKey);
+                }, 500);
+            } else {
+                statusEl.innerText = "Salah! Mundur!";
+                statusEl.classList.add("text-red-600");
+                
+                // Audio: WRONG
+                playSound('wrong');
+
+                setTimeout(() => {
+                    card1.classList.remove('flipped'); card2.classList.remove('flipped');
+                    playerState.selectedCards = [];
+                    playerState.locked = false;
+                    moveFrog(playerKey, -1);
+                    statusEl.innerText = "Cari lagi...";
+                    statusEl.classList.remove("text-red-600", "text-green-600");
+                }, 1000);
+            }
+        }
+
+        function moveFrog(playerKey, direction) {
+            const frog = document.getElementById(`frog-${playerKey}`);
+            const currentMatches = state[playerKey].matches;
+            let percent = (currentMatches / state.totalPairs) * 90;
+            if (percent < 2) percent = 2;
+            if (direction === 1) { frog.classList.add('jump-forward'); frog.style.left = `${percent}%`; }
+            else { frog.classList.add('jump-backward'); }
+            setTimeout(() => frog.classList.remove('jump-forward', 'jump-backward'), 550);
+        }
+
+        function endGame(winnerKey) {
+            state.gameActive = false;
+            clearInterval(state.timerInterval);
+            
+            // Audio: WIN
+            playSound('win');
+
+            const loserKey = winnerKey === 'p1' ? 'p2' : 'p1';
+            const winnerName = state[winnerKey].name;
+            const loserName = state[loserKey].name;
+            
+            // Calculate elapsed time (Duration - Remaining)
+            const elapsedSeconds = state.initialDuration - state.timeLeft;
+            const elapsedMins = Math.floor(elapsedSeconds / 60);
+            const elapsedSecs = elapsedSeconds % 60;
+            const timeTakenStr = `${elapsedMins.toString().padStart(2, '0')}:${elapsedSecs.toString().padStart(2, '0')}`;
+
+            sendData(winnerName, 'WIN', timeTakenStr);
+            sendData(loserName, 'LOSE', timeTakenStr);
+            saveScoreLocal(winnerName, state.level, timeTakenStr, state.school);
+
+            const modal = document.getElementById('result-modal');
+            modal.classList.remove('hidden');
+            
+            // Set winning elements
+            document.getElementById('result-icon').innerText = "🏆";
+            document.getElementById('result-title').innerText = "SELAMAT!";
+            document.getElementById('result-winner').innerText = winnerName;
+            document.getElementById('result-affirmation').innerText = `"${affirmationsWin[Math.floor(Math.random() * affirmationsWin.length)]}"`;
+            document.getElementById('loser-msg').innerText = `${loserName}: ${affirmationsLose[Math.floor(Math.random() * affirmationsLose.length)]}`;
+        }
+
+        function handleTimeOut() {
+            state.gameActive = false;
+            
+            // Audio: TIMEOUT
+            playSound('timeout');
+
+            sendData("No Winner", "TIMEOUT", "00:00");
+
+            const modal = document.getElementById('result-modal');
+            modal.classList.remove('hidden');
+            
+            // Set timeout elements
+            document.getElementById('result-icon').innerText = "⏰";
+            document.getElementById('result-title').innerText = "WAKTU HABIS!";
+            document.getElementById('result-winner').innerText = "Tidak Ada Pemenang";
+            document.getElementById('result-affirmation').innerText = '"Waktu adalah emas, coba lebih cepat lagi!"';
+            document.getElementById('loser-msg').innerText = "Semangat untuk ronde berikutnya!";
+        }
+
+        function formatTime(totalSeconds) {
+            const mins = Math.floor(totalSeconds / 60);
+            const secs = totalSeconds % 60;
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        function startTimer() {
+            const timerEl = document.getElementById('timer');
+            timerEl.innerText = formatTime(state.timeLeft); // Show initial
+
+            state.timerInterval = setInterval(() => {
+                state.timeLeft--;
+                timerEl.innerText = formatTime(state.timeLeft);
+
+                if (state.timeLeft <= 0) {
+                    clearInterval(state.timerInterval);
+                    handleTimeOut();
+                }
+            }, 1000);
+        }
+
+        function sendData(name, status, timeStr) {
+            if (GOOGLE_SCRIPT_URL === 'YOUR_APPS_SCRIPT_URL_HERE') return;
+            const data = { timestamp: new Date().toISOString(), nama: name, sekolah: state.school, level: state.level, status: status, waktu: timeStr };
+            fetch(`${GOOGLE_SCRIPT_URL}?${new URLSearchParams(data).toString()}`, { method: 'GET', mode: 'no-cors' });
+        }
+    </script>
+</body>
+</html>
